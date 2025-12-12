@@ -601,8 +601,9 @@
     </style>
 </head>
 <body>
-
+    
     <script>
+
         // Contraseña compartida para tus amigos
         const CLAVE_SECRETA = "LSA"; // <--- CAMBIA ESTO
 
@@ -619,11 +620,9 @@
         }
 
     // ... aquí abajo sigue el resto de tu código normal de Firebase ...
-    
     </script>
 
-
-
+    
     <canvas id="gameCanvas"></canvas>
 
     <!-- UI LAYER: JUEGO -->
@@ -770,13 +769,21 @@
         const MAX_HP = 5; // Vida Máxima
         const KILLS_TO_WIN = 5;
         
-        // Imagen original (meta) para 1,1
+        // Imagen original (meta) para 1,1 (Base B - Azul)
         const finalBgImage = new Image();
         finalBgImage.src = "https://i.pinimg.com/1200x/c9/e3/db/c9e3db61df66fb2b052e7e6bd479f247.jpg";
 
-        // Nueva imagen de fondo para 0,0
+        // Imagen de fondo para 0,0 (Base A - Roja)
         const startBgImage = new Image();
-        startBgImage.src = "https://lh3.googleusercontent.com/gg-dl/ABS2GSnRuhwYxrYX2sDfa29TCJka4GnVo_5ipJ2v-XjY_JqdWz7rI_mcWkybQ2EkQlS6P7Gyu37gaQy5gYi0SrZ02pslc3rkylBiIlNztfy03jTJHJFbXKYD7DxkNOtK5NQzmB65ZVrPCDOIT2SxYhuZSjio0dFHhNt5dgZLZwTtSIqZCY9j6w=s1024-rj";
+        startBgImage.src = "https://i.pinimg.com/1200x/76/81/8e/76818ecb9dd91e1d6f0ee24d4205f38a.jpg";
+
+        // Imagen para 1,0 (Desierto)
+        const midBgImage = new Image();
+        midBgImage.src = "https://i.pinimg.com/1200x/54/c2/43/54c2436ced570dad8106f83be7ccf470.jpg";
+
+        // NUEVA Imagen para 0,1 (Zona Urbana)
+        const urbanBgImage = new Image();
+        urbanBgImage.src = "https://i.pinimg.com/1200x/7f/a0/bd/7fa0bd00b4e4f1fe3093c5df1189d8ae.jpg";
 
         let player = {
             x: window.innerWidth / 2 - 10,
@@ -1870,14 +1877,27 @@
 
         function draw() {
             if (mapX === 0 && mapY === 0 && startBgImage.complete && startBgImage.naturalWidth !== 0) {
+                 // Base A (0,0)
                  ctx.drawImage(startBgImage, 0, 0, canvas.width, canvas.height);
                  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
                  ctx.fillRect(0, 0, canvas.width, canvas.height);
+            } else if (mapX === 1 && mapY === 0 && midBgImage.complete && midBgImage.naturalWidth !== 0) {
+                 // Zona Intermedia (1,0) - Desierto
+                 ctx.drawImage(midBgImage, 0, 0, canvas.width, canvas.height);
+                 ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                 ctx.fillRect(0, 0, canvas.width, canvas.height);
+            } else if (mapX === 0 && mapY === 1 && urbanBgImage.complete && urbanBgImage.naturalWidth !== 0) {
+                 // Zona Urbana (0,1) - NUEVA IMAGEN
+                 ctx.drawImage(urbanBgImage, 0, 0, canvas.width, canvas.height);
+                 ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                 ctx.fillRect(0, 0, canvas.width, canvas.height);
             } else if (mapX === MAP_SIZE - 1 && mapY === MAP_SIZE - 1 && finalBgImage.complete && finalBgImage.naturalWidth !== 0) {
+                 // Base B (1,1)
                  ctx.drawImage(finalBgImage, 0, 0, canvas.width, canvas.height);
                  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
                  ctx.fillRect(0, 0, canvas.width, canvas.height);
             } else {
+                // Fallback por si alguna imagen falla
                 ctx.fillStyle = 'black';
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
                 ctx.strokeStyle = '#1a1a1a';
