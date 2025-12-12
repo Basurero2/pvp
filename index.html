@@ -1,0 +1,2070 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Explorador 2x2 MMO - Batalla</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            overflow: hidden;
+            font-family: 'Courier New', Courier, monospace;
+            touch-action: none; 
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        canvas {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 0;
+            cursor: crosshair;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+            transition: opacity 0.3s;
+        }
+
+        /* CLASE PARA OCULTAR INTERFAZ */
+        #ui-layer.ui-hidden > *:not(.top-controls) {
+            display: none !important;
+        }
+        #ui-layer.ui-hidden .top-controls > *:not(#toggle-ui-btn) {
+            display: none !important;
+        }
+        #ui-layer.ui-hidden #toggle-ui-btn {
+            opacity: 0.3;
+            background-color: transparent;
+            border-color: rgba(255,255,255,0.3);
+        }
+
+        .interactive {
+            pointer-events: auto;
+        }
+
+        /* --- PANTALLA DE SELECCIÓN DE BASE --- */
+        #team-select-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            pointer-events: auto;
+        }
+
+        #team-select-overlay h1 {
+            color: #fff;
+            text-shadow: 0 0 10px #0f0;
+            margin-bottom: 40px;
+            font-size: 2rem;
+            text-align: center;
+        }
+
+        .team-btn-container {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .team-select-btn {
+            padding: 20px 30px;
+            font-size: 1.2rem;
+            font-family: inherit;
+            font-weight: bold;
+            color: white;
+            background: #222;
+            border: 3px solid #555;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+            min-width: 150px;
+        }
+
+        .team-select-btn:hover {
+            transform: scale(1.05);
+        }
+
+        #btn-team-a {
+            border-color: #f33;
+            color: #f33;
+            background: rgba(100, 0, 0, 0.2);
+        }
+        #btn-team-a:hover {
+            background: rgba(150, 0, 0, 0.4);
+            box-shadow: 0 0 20px #f00;
+        }
+
+        #btn-team-b {
+            border-color: #33f;
+            color: #38f;
+            background: rgba(0, 0, 100, 0.2);
+        }
+        #btn-team-b:hover {
+            background: rgba(0, 0, 150, 0.4);
+            box-shadow: 0 0 20px #00f;
+        }
+
+        /* --- PANTALLA FIN DE JUEGO --- */
+        #game-over-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95);
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            z-index: 3000;
+            color: #fff;
+            pointer-events: auto;
+        }
+        #game-over-overlay.hidden { display: none; }
+        
+        #winner-title {
+            font-size: 3rem;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            text-shadow: 0 0 20px currentColor;
+        }
+        #winner-subtitle {
+            font-size: 1.2rem;
+            color: #ccc;
+            margin-bottom: 40px;
+        }
+
+        #btn-restart {
+            margin-top: 20px;
+            background: transparent;
+            border: 1px solid #666;
+            color: #888;
+            padding: 10px 20px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        #btn-restart:hover {
+            border-color: #fff;
+            color: #fff;
+            background: rgba(255,255,255,0.1);
+        }
+
+        #coords {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #0f0;
+            text-shadow: 0 0 5px rgba(0, 255, 0, 0.5);
+        }
+
+        #status {
+            position: absolute;
+            top: 50px;
+            left: 20px;
+            font-size: 0.8rem;
+            color: #888;
+            background-color: rgba(0,0,0,0.5);
+            padding: 2px 5px;
+            border-radius: 3px;
+        }
+
+        #player-stats {
+            position: absolute;
+            top: 80px; 
+            left: 20px; 
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            font-size: 0.8rem;
+            color: #ccc;
+            pointer-events: none;
+            background-color: rgba(0, 0, 0, 0.3);
+            padding: 5px;
+            border-radius: 4px;
+        }
+        
+        .stat-highlight {
+            color: #0f0;
+            font-weight: bold;
+        }
+
+        #kill-counter {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 0 0 10px red;
+            background: rgba(0,0,0,0.5);
+            padding: 5px 15px;
+            border-radius: 20px;
+            border: 1px solid #555;
+        }
+
+        /* --- BARRA DE HERRAMIENTAS VERTICAL --- */
+        .top-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column; 
+            gap: 15px; 
+            align-items: center;
+            pointer-events: auto; 
+            z-index: 150; 
+        }
+
+        .game-btn {
+            background-color: rgba(0, 0, 0, 0.6);
+            color: #ccc;
+            border: 2px solid #444;
+            padding: 0;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 1.2rem; 
+            transition: all 0.2s ease;
+            width: 45px;  
+            height: 45px; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px; 
+            backdrop-filter: blur(2px);
+        }
+
+        .game-btn:hover, .game-btn:active {
+            color: white;
+            border-color: #fff;
+            background-color: rgba(50, 50, 50, 0.9);
+            transform: scale(1.05);
+        }
+
+        @media (max-width: 600px) {
+            .top-controls {
+                top: 15px;
+                right: 15px;
+                gap: 10px;
+            }
+            .game-btn {
+                width: 40px;
+                height: 40px;
+                font-size: 1.1rem;
+            }
+        }
+
+        /* --- BARRA DE EDICIÓN FLOTANTE (PC) --- */
+        #editor-controls {
+            display: none; 
+            position: absolute;
+            top: 20px; 
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid #0f0;
+            border-radius: 8px;
+            padding: 10px;
+            gap: 10px;
+            z-index: 100;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.2);
+            white-space: nowrap;
+        }
+
+        #editor-controls.active {
+            display: flex;
+        }
+
+        @media (max-width: 600px) {
+            #editor-controls {
+                display: none !important;
+            }
+        }
+
+        .editor-btn {
+            background: #222;
+            color: #fff;
+            border: 1px solid #555;
+            padding: 8px 12px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+        .editor-btn.cancel {
+            border-color: #f55;
+            color: #f55;
+        }
+        
+        .editor-info {
+            color: #0f0;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            margin-right: 10px;
+        }
+        .key-hint {
+            color: #888;
+            font-size: 0.7rem;
+            margin-left: 5px;
+            border: 1px solid #444;
+            padding: 1px 4px;
+            border-radius: 3px;
+        }
+
+        /* --- HERRAMIENTAS MÓVILES --- */
+        #mobile-tools {
+            display: none; 
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            gap: 20px;
+            z-index: 100;
+        }
+
+        #mobile-tools.active {
+            display: flex;
+        }
+
+        .tool-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background: rgba(20, 20, 20, 0.9);
+            border: 3px solid #555;
+            font-size: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+            -webkit-tap-highlight-color: transparent;
+            position: relative;
+        }
+
+        .tool-btn.active-tool {
+            transform: scale(1.1);
+            border-color: #0f0;
+            box-shadow: 0 0 20px #0f0;
+            background: rgba(0, 50, 0, 0.8);
+            z-index: 101;
+        }
+
+        .tool-btn#tool-erase.active-tool {
+            border-color: #f00;
+            box-shadow: 0 0 20px #f00;
+            background: rgba(50, 0, 0, 0.8);
+        }
+        
+        .tool-key {
+            position: absolute;
+            bottom: -20px;
+            font-size: 12px;
+            color: #aaa;
+            background: #000;
+            padding: 2px 5px;
+            border-radius: 4px;
+        }
+        @media (max-width: 600px) {
+            .tool-key { display: none; }
+        }
+
+        /* --- BOTÓN FLOTANTE DE CHAT --- */
+        #toggle-chat-btn {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.6);
+            border: 2px solid #666;
+            color: #ccc;
+            font-size: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 50; 
+            transition: all 0.2s;
+            -webkit-tap-highlight-color: transparent;
+        }
+        #toggle-chat-btn:hover, #toggle-chat-btn:active {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: #fff;
+            color: #fff;
+        }
+        #toggle-chat-btn.has-new {
+            border-color: #0f0;
+            color: #0f0;
+            animation: pulse 1s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(0, 255, 0, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(0, 255, 0, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 255, 0, 0); }
+        }
+
+
+        /* --- ESTILOS DEL CHAT --- */
+        #chat-container {
+            display: none; 
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 300px;
+            max-width: 60%; 
+            height: 200px; 
+            flex-direction: column;
+            pointer-events: none;
+            transition: all 0.3s ease; 
+            border-radius: 8px;
+            z-index: 60; 
+        }
+
+        #chat-container.visible {
+            display: flex;
+            pointer-events: auto; 
+            background-color: rgba(0, 0, 0, 0.8); 
+            padding: 10px;
+            border: 1px solid #333;
+        }
+
+        #chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column-reverse; 
+            margin-bottom: 8px;
+            pointer-events: auto; 
+            scrollbar-width: none; 
+            -ms-overflow-style: none;
+            mask-image: linear-gradient(to bottom, transparent, black 10%);
+            -webkit-mask-image: linear-gradient(to bottom, transparent, black 10%);
+        }
+        
+        #chat-container.visible #chat-messages {
+            mask-image: none;
+            -webkit-mask-image: none;
+        }
+
+        #chat-messages::-webkit-scrollbar { 
+            display: none; 
+        }
+
+        #chat-controls {
+            display: flex;
+            gap: 5px;
+            pointer-events: auto;
+        }
+
+        .chat-msg {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.9);
+            margin-bottom: 4px;
+            text-shadow: 1px 1px 2px black;
+            word-wrap: break-word;
+        }
+        
+        .chat-name {
+            font-weight: bold;
+            margin-right: 5px;
+        }
+
+        #chat-input {
+            flex: 1; 
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid #444;
+            color: white;
+            padding: 8px;
+            border-radius: 4px;
+            font-family: 'Courier New', Courier, monospace;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        
+        #chat-input:focus {
+            border-color: #0f0;
+            background: rgba(0, 0, 0, 0.8);
+        }
+
+        .chat-btn {
+            background: rgba(30, 30, 30, 0.8);
+            color: #ccc;
+            border: 1px solid #444;
+            border-radius: 4px;
+            cursor: pointer;
+            padding: 0 10px;
+            font-weight: bold;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 40px; 
+            min-height: 35px;
+        }
+        .chat-btn:hover, .chat-btn:active {
+            background: rgba(50, 50, 50, 0.9);
+            border-color: #888;
+            color: white;
+        }
+        #chat-send {
+            color: #0f0;
+            background: rgba(0, 50, 0, 0.3);
+        }
+        #chat-send:hover, #chat-send:active {
+            border-color: #0f0;
+            background: rgba(0, 100, 0, 0.8);
+        }
+        
+        #chat-close {
+            color: #f55;
+            background: rgba(50, 0, 0, 0.3);
+            border-color: #844;
+        }
+
+        /* --- MENSAJE DE ERROR --- */
+        #error-overlay {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(50, 0, 0, 0.95);
+            border: 2px solid red;
+            padding: 20px;
+            color: white;
+            z-index: 1000; 
+            max-width: 90%;
+            text-align: center;
+            border-radius: 8px;
+            pointer-events: auto;
+            box-shadow: 0 0 50px rgba(255, 0, 0, 0.5);
+        }
+        #error-domain {
+            background: #222;
+            padding: 15px;
+            margin: 15px 0;
+            word-break: break-all;
+            font-family: monospace;
+            border: 1px solid #555;
+            user-select: text; 
+            -webkit-user-select: text;
+            color: #0f0;
+            font-size: 0.85rem;
+        }
+
+        .controls-hint {
+            position: absolute;
+            bottom: 20px;
+            right: 20px; 
+            width: auto;
+            text-align: right;
+            font-size: 0.8rem;
+            color: #444;
+            user-select: none;
+            pointer-events: none;
+            background: rgba(0,0,0,0.5);
+            padding: 5px 10px;
+            border-radius: 4px;
+        }
+
+        @media (max-width: 600px) {
+            .controls-hint {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <script>
+        // Contraseña compartida para tus amigos
+        const CLAVE_SECRETA = "LSA"; // <--- CAMBIA ESTO
+
+        let entrada = prompt("🔒 Este es un servidor privado. Ingresa la clave de acceso:");
+
+        if (entrada !== CLAVE_SECRETA) {
+        // Si falla, borramos todo el cuerpo de la página y mostramos alerta
+            document.body.innerHTML = "<h1 style='color:red; text-align:center;'>ACCESO DENEGADO 🚫</h1>";
+            alert("Clave incorrecta. No puedes entrar.");
+        // Opcional: Redirigirlo a Google para que se vaya
+            window.location.href = "https://www.google.com";
+        // Lanza un error para detener el resto del script (importante)
+        throw new Error("Acceso no autorizado");
+        }
+
+    // ... aquí abajo sigue el resto de tu código normal de Firebase ...
+    
+    </script>
+
+
+
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- UI LAYER: JUEGO -->
+    <div id="ui-layer">
+        <div id="coords">PARCELA [0, 0]</div>
+        <div id="status">Esperando...</div>
+        
+        <div id="kill-counter">KILLS: 0/5</div>
+
+        <div id="player-stats">
+            <div id="team-display" style="margin-bottom: 5px;"></div>
+            <div>Vida: <span id="hp-display" style="color: #f00; font-weight: bold;">5/5</span></div>
+            <div>Mundo: <span id="total-online" class="stat-highlight">1</span></div>
+            <div>Aquí: <span id="room-online" class="stat-highlight">1</span></div>
+        </div>
+
+        <div class="top-controls">
+            <button id="toggle-ui-btn" class="interactive game-btn" title="Ocultar/Mostrar Interfaz (H)">👁️</button>
+            <button id="toggleBuildBtn" class="interactive game-btn" title="Modo Editor (Q)">🔨</button>
+            <button id="resetBtn" class="interactive game-btn" title="Reiniciar Posición">🔄</button>
+        </div>
+
+        <div id="editor-controls" class="interactive">
+            <button id="closeEditorBtn" class="editor-btn cancel">Salir [Q]</button>
+            <div class="editor-info">
+                Autodestrucción: 5s al salir
+            </div>
+        </div>
+
+        <div id="mobile-tools" class="interactive">
+            <div id="tool-build" class="tool-btn active-tool" title="Herramienta Construir">
+                🧱 <span class="tool-key">B</span>
+            </div>
+        </div>
+
+        <button id="toggle-chat-btn" class="interactive" title="Chat (C / Enter)">💬</button>
+
+        <div id="error-overlay"></div>
+        
+        <div id="chat-container">
+            <div id="chat-messages"></div>
+            <div id="chat-controls">
+                <button id="chat-close" type="button" class="interactive chat-btn" title="Cerrar Chat (Esc)">✕</button>
+                <input type="text" id="chat-input" class="interactive" placeholder="Chat..." maxlength="40">
+                <button id="chat-send" type="button" class="interactive chat-btn">➤</button>
+            </div>
+        </div>
+
+        <div class="controls-hint" id="hints">PC: WASD • Click: Disparar • Editor: Q</div>
+    </div>
+
+    <!-- UI LAYER: SELECCIÓN DE BASE -->
+    <div id="team-select-overlay">
+        <h1>ELIGE TU EQUIPO</h1>
+        <div class="team-btn-container">
+            <button id="btn-team-a" class="team-select-btn">EQUIPO A (ROJO)</button>
+            <button id="btn-team-b" class="team-select-btn">EQUIPO B (AZUL)</button>
+        </div>
+    </div>
+
+    <!-- UI LAYER: GAME OVER -->
+    <div id="game-over-overlay" class="hidden">
+        <h1 id="winner-title">GANADOR</h1>
+        <div id="winner-subtitle">...</div>
+        <button id="btn-restart" class="interactive">Reiniciar Todo</button>
+    </div>
+
+    <!-- Firebase Imports -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        // IMPORTANTE: Agregamos getDocs y writeBatch para poder leer y borrar en lote
+        import { getFirestore, collection, doc, setDoc, addDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy, limit, serverTimestamp, where, increment, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // =================================================================================
+        //  CONFIGURACIÓN
+        // =================================================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyADx42-3ciE_EofRtFF5P9YG-akjXUAvks",
+            authDomain: "multijugador1-a3080.firebaseapp.com",
+            projectId: "multijugador1-a3080",
+            storageBucket: "multijugador1-a3080.firebasestorage.app",
+            messagingSenderId: "748051007106",
+            appId: "1:748051007106:web:3fd083d6fed45cba98569b"
+        };
+        
+        const appId = "mmo-v1"; 
+
+        // Inicialización segura de Firebase
+        let app, auth, db;
+        const statusDisplay = document.getElementById('status');
+        const hpDisplay = document.getElementById('hp-display'); // Referencia al HP
+        const totalOnlineDisplay = document.getElementById('total-online');
+        const roomOnlineDisplay = document.getElementById('room-online');
+        const chatContainer = document.getElementById('chat-container');
+        const chatInput = document.getElementById('chat-input');
+        const chatSendBtn = document.getElementById('chat-send'); 
+        const chatCloseBtn = document.getElementById('chat-close');
+        const toggleChatBtn = document.getElementById('toggle-chat-btn');
+        const chatMessages = document.getElementById('chat-messages');
+        const errorOverlay = document.getElementById('error-overlay');
+        const uiLayer = document.getElementById('ui-layer');
+        const teamSelectOverlay = document.getElementById('team-select-overlay');
+        const btnTeamA = document.getElementById('btn-team-a');
+        const btnTeamB = document.getElementById('btn-team-b');
+        const killCounterDisplay = document.getElementById('kill-counter');
+        const teamDisplay = document.getElementById('team-display');
+        
+        // Elementos Game Over
+        const gameOverOverlay = document.getElementById('game-over-overlay');
+        const winnerTitle = document.getElementById('winner-title');
+        const winnerSubtitle = document.getElementById('winner-subtitle');
+        const btnRestart = document.getElementById('btn-restart');
+
+        // Botones nuevos
+        const toggleUiBtn = document.getElementById('toggle-ui-btn');
+        const toggleBuildBtn = document.getElementById('toggleBuildBtn');
+        const editorControls = document.getElementById('editor-controls');
+        const closeEditorBtn = document.getElementById('closeEditorBtn');
+        const mobileTools = document.getElementById('mobile-tools');
+        const toolBuild = document.getElementById('tool-build');
+        const hintDiv = document.getElementById('hints');
+
+        try {
+            app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+        } catch (e) {
+            console.warn("Error iniciando Firebase:", e);
+            statusDisplay.innerText = "Error Configuración";
+        }
+
+        // --- Variables del Juego ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const coordsDisplay = document.getElementById('coords');
+        
+        const PLAYER_SIZE = 20;
+        const SPEED = 5;
+        const MAP_SIZE = 2; 
+        const BULLET_SPEED = 12;
+        const SHOOT_COOLDOWN = 500; 
+        const BLOCK_LIFETIME = 5000; 
+        const MAX_HP = 5; // Vida Máxima
+        const KILLS_TO_WIN = 5;
+        
+        // Imagen original (meta) para 1,1
+        const finalBgImage = new Image();
+        finalBgImage.src = "https://i.pinimg.com/1200x/c9/e3/db/c9e3db61df66fb2b052e7e6bd479f247.jpg";
+
+        // Nueva imagen de fondo para 0,0
+        const startBgImage = new Image();
+        startBgImage.src = "https://lh3.googleusercontent.com/gg-dl/ABS2GSnRuhwYxrYX2sDfa29TCJka4GnVo_5ipJ2v-XjY_JqdWz7rI_mcWkybQ2EkQlS6P7Gyu37gaQy5gYi0SrZ02pslc3rkylBiIlNztfy03jTJHJFbXKYD7DxkNOtK5NQzmB65ZVrPCDOIT2SxYhuZSjio0dFHhNt5dgZLZwTtSIqZCY9j6w=s1024-rj";
+
+        let player = {
+            x: window.innerWidth / 2 - 10,
+            y: window.innerHeight / 2 - 10,
+            width: PLAYER_SIZE,
+            height: PLAYER_SIZE,
+            color: 'white',
+            dx: 0,
+            dy: 0,
+            id: null,
+            hp: MAX_HP,
+            kills: 0,
+            team: 'A', // A o B
+            networkColor: 'white',
+            spawnMapX: 0, // Por defecto
+            spawnMapY: 0  // Por defecto
+        };
+
+        let mapX = 0;
+        let mapY = 0;
+        let gameStarted = false; // Control para esperar la selección de equipo
+        let isGameOver = false;
+        let obstacles = [];
+        let activeStructures = {}; 
+        let pendingBlocks = []; 
+        let otherPlayers = {}; 
+        let bullets = []; 
+        let lastUpdate = 0;
+        let lastShotTime = 0;
+        let activeBubbles = []; 
+        let chatVisible = false;
+        
+        // --- Variables de Construcción ---
+        let isBuildMode = false;
+        let isMouseDown = false;
+        let mouseX = 0;
+        let mouseY = 0;
+        let selectedTool = 'build'; 
+
+        const keys = { w: false, a: false, s: false, d: false };
+
+        const joystick = {
+            active: false,
+            originX: 0,
+            originY: 0,
+            currentX: 0,
+            currentY: 0,
+            touchId: null,
+            maxRadius: 50
+        };
+
+        // --- SELECCIÓN DE EQUIPO ---
+        function startGameAt(team, mx, my) {
+            player.team = team;
+            player.spawnMapX = mx;
+            player.spawnMapY = my;
+            
+            // Colores por equipo y etiqueta
+            let teamLabel = "";
+            let teamHex = "";
+            if (team === 'A') {
+                player.networkColor = '#f33'; // Rojo
+                teamLabel = "A (ROJO)";
+                teamHex = "#f33";
+            } else {
+                player.networkColor = '#38f'; // Azul
+                teamLabel = "B (AZUL)";
+                teamHex = "#38f";
+            }
+
+            // Reset local
+            player.hp = MAX_HP;
+            player.kills = 0;
+            hpDisplay.innerText = `${player.hp}/${MAX_HP}`;
+            killCounterDisplay.innerText = `KILLS: 0/${KILLS_TO_WIN}`;
+            
+            // Actualizar UI de equipo
+            if(teamDisplay) {
+                teamDisplay.innerHTML = `Equipo: <span style="color: ${teamHex}; font-weight: bold;">${teamLabel}</span>`;
+            }
+            
+            // Establecer posición inicial
+            mapX = mx;
+            mapY = my;
+            player.x = canvas.width / 2 - PLAYER_SIZE / 2;
+            player.y = canvas.height / 2 - PLAYER_SIZE / 2;
+
+            // Ocultar Overlays y Comenzar
+            teamSelectOverlay.style.display = 'none';
+            gameOverOverlay.classList.add('hidden');
+            gameStarted = true;
+            isGameOver = false;
+            
+            changeRoom();
+            broadcastPosition(true); // Forzar envio inmediato con datos de equipo
+        }
+
+        btnTeamA.addEventListener('click', () => startGameAt('A', 0, 0));
+        btnTeamB.addEventListener('click', () => startGameAt('B', 1, 1));
+        
+        // --- FIN DEL JUEGO ---
+        function triggerGameOver(winnerId, winnerTeam) {
+            if(isGameOver) return;
+            isGameOver = true;
+            
+            let winnerText = "GANADOR DESCONOCIDO";
+            let winnerColor = "#fff";
+
+            if (winnerTeam === 'A') {
+                winnerText = "VICTORIA EQUIPO A";
+                winnerColor = "#f33";
+            } else if (winnerTeam === 'B') {
+                winnerText = "VICTORIA EQUIPO B";
+                winnerColor = "#38f";
+            }
+
+            winnerTitle.innerText = winnerText;
+            winnerTitle.style.color = winnerColor;
+            
+            if (winnerId === player.id) {
+                winnerSubtitle.innerText = "¡Has conseguido la victoria final!";
+            } else {
+                winnerSubtitle.innerText = "Mejor suerte la próxima vez.";
+            }
+
+            gameOverOverlay.classList.remove('hidden');
+            
+            // Detener movimiento local
+            joystick.active = false;
+            keys.w = keys.a = keys.s = keys.d = false;
+        }
+
+        // --- REINICIAR TODO ---
+        btnRestart.addEventListener('click', () => {
+            // Borrar jugador de la partida actual
+            if(player.id && db) {
+                deleteDoc(doc(db, 'minigame_players', player.id)).catch(()=>{});
+            }
+
+            // Resetear estado
+            gameStarted = false;
+            isGameOver = false;
+            player.kills = 0;
+            player.hp = MAX_HP;
+            bullets = [];
+            
+            // Mostrar selección de equipo
+            gameOverOverlay.classList.add('hidden');
+            teamSelectOverlay.style.display = 'flex';
+        });
+
+        // --- Lógica de Interfaz General (Ocultar/Mostrar) ---
+        toggleUiBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            uiLayer.classList.toggle('ui-hidden');
+        });
+        toggleUiBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            uiLayer.classList.toggle('ui-hidden');
+        });
+
+        // --- Lógica de Interfaz Chat (Toggle) ---
+        function setChatVisibility(visible) {
+            chatVisible = visible;
+            if (visible) {
+                chatContainer.classList.add('visible');
+                toggleChatBtn.style.display = 'none'; 
+                toggleChatBtn.classList.remove('has-new'); 
+                if (!('ontouchstart' in window)) {
+                    chatInput.focus();
+                }
+            } else {
+                chatContainer.classList.remove('visible');
+                toggleChatBtn.style.display = 'flex'; 
+                chatInput.blur();
+            }
+        }
+
+        toggleChatBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            setChatVisibility(true);
+        });
+        
+        toggleChatBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            setChatVisibility(true);
+        });
+
+        chatCloseBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            setChatVisibility(false);
+        });
+        chatCloseBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            setChatVisibility(false);
+        });
+
+
+        // --- Lógica del Modo Editor ---
+
+        function toggleBuildMode() {
+            if (!gameStarted || isGameOver) return; // No permitir si no ha empezado o terminó
+            
+            isBuildMode = !isBuildMode;
+            if (isBuildMode) {
+                // ENTRANDO AL MODO EDITOR
+                editorControls.classList.add('active'); 
+                mobileTools.classList.add('active');    
+                toggleBuildBtn.style.backgroundColor = "#228b22"; 
+                hintDiv.innerText = "CONSTRUIR: Se guardan al salir";
+                joystick.active = false; 
+                player.dx = 0;
+                player.dy = 0;
+                if(chatVisible) setChatVisibility(false);
+                selectedTool = 'build'; 
+                pendingBlocks = []; // Reiniciar sesión de bloques
+            } else {
+                // SALIENDO DEL MODO EDITOR (GUARDAR ESTRUCTURA)
+                editorControls.classList.remove('active');
+                mobileTools.classList.remove('active');
+                toggleBuildBtn.style.backgroundColor = "";
+                hintDiv.innerText = "PC: WASD • Click: Disparar • Editor: Q";
+                
+                saveStructure(); // Guardar lo construido en esta sesión
+            }
+        }
+
+        async function saveStructure() {
+            if (pendingBlocks.length === 0 || !player.id) return;
+
+            const blocksToSave = [...pendingBlocks];
+            pendingBlocks = [];
+
+            try {
+                const docRef = await addDoc(collection(db, 'minigame_structures'), {
+                    blocks: blocksToSave,
+                    mapX: mapX,
+                    mapY: mapY,
+                    authorId: player.id,
+                    timestamp: serverTimestamp() 
+                });
+
+                setTimeout(async () => {
+                    try {
+                        await deleteDoc(doc(db, 'minigame_structures', docRef.id));
+                    } catch (err) { }
+                }, BLOCK_LIFETIME);
+
+            } catch (e) {
+                console.error("Error saving structure:", e);
+            }
+        }
+
+        toggleBuildBtn.addEventListener('click', toggleBuildMode);
+        closeEditorBtn.addEventListener('click', toggleBuildMode);
+
+        function selectTool(tool) {
+            selectedTool = 'build'; 
+            if(toolBuild) toolBuild.classList.add('active-tool');
+        }
+
+        if(toolBuild) {
+            toolBuild.addEventListener('click', () => selectTool('build'));
+            toolBuild.addEventListener('touchstart', (e) => { e.preventDefault(); selectTool('build'); });
+        }
+        
+        window.addEventListener('contextmenu', (e) => {
+            if (isBuildMode) e.preventDefault();
+        });
+
+        // Manejo del Mouse y Disparo (PC)
+        canvas.addEventListener('mousedown', (e) => {
+            if (e.target.closest('.interactive') && !uiLayer.classList.contains('ui-hidden')) return;
+            if (!gameStarted || isGameOver) return; 
+
+            if (isBuildMode) {
+                if (e.button === 0) { 
+                    isMouseDown = true;
+                    updateMousePos(e.clientX, e.clientY);
+                    handleBuildTool();
+                }
+            } else {
+                shoot(e.clientX, e.clientY);
+            }
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (isBuildMode) {
+                updateMousePos(e.clientX, e.clientY);
+                if (isMouseDown) {
+                    handleBuildTool();
+                }
+            }
+        });
+
+        window.addEventListener('mouseup', () => isMouseDown = false);
+
+        // Manejo Táctil (MÓVIL)
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.target.closest('.interactive') && !uiLayer.classList.contains('ui-hidden')) return;
+            if (e.target.id === 'toggle-chat-btn' && toggleChatBtn.style.display !== 'none') return;
+            if (!gameStarted || isGameOver) return;
+
+            const touch = e.changedTouches[0];
+            
+            if (isBuildMode) {
+                e.preventDefault(); 
+                isMouseDown = true;
+                updateMousePos(touch.clientX, touch.clientY);
+                handleBuildTool();
+            } else {
+                const isRightSide = touch.clientX > window.innerWidth / 2;
+                
+                if (isRightSide && !joystick.active) {
+                     shoot(touch.clientX, touch.clientY);
+                } else {
+                    e.preventDefault();
+                    joystick.active = true;
+                    joystick.touchId = touch.identifier;
+                    joystick.originX = touch.clientX;
+                    joystick.originY = touch.clientY;
+                    joystick.currentX = touch.clientX;
+                    joystick.currentY = touch.clientY;
+                }
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            const touch = e.changedTouches[0];
+            
+            if (isBuildMode) {
+                e.preventDefault();
+                updateMousePos(touch.clientX, touch.clientY);
+                if (isMouseDown) {
+                    handleBuildTool();
+                }
+            } else {
+                if (!joystick.active) return;
+                e.preventDefault();
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === joystick.touchId) {
+                        joystick.currentX = e.changedTouches[i].clientX;
+                        joystick.currentY = e.changedTouches[i].clientY;
+                        break;
+                    }
+                }
+            }
+        }, { passive: false });
+
+        const endTouch = (e) => {
+            if (isBuildMode) {
+                isMouseDown = false;
+            } else {
+                if (!joystick.active) return;
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === joystick.touchId) {
+                        joystick.active = false;
+                        player.dx = 0;
+                        player.dy = 0;
+                        break;
+                    }
+                }
+            }
+        };
+
+        window.addEventListener('touchend', endTouch);
+        window.addEventListener('touchcancel', endTouch);
+
+        function updateMousePos(clientX, clientY) {
+            mouseX = clientX;
+            mouseY = clientY;
+        }
+
+        // --- Lógica de Disparo ---
+        async function shoot(targetX, targetY) {
+            if (!player.id) return;
+            const now = Date.now();
+            if (now - lastShotTime < SHOOT_COOLDOWN) return; 
+            lastShotTime = now;
+
+            const startX = player.x + player.width / 2;
+            const startY = player.y + player.height / 2;
+            
+            const dx = targetX - startX;
+            const dy = targetY - startY;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            
+            if (distance === 0) return;
+
+            const velocityX = (dx / distance) * BULLET_SPEED;
+            const velocityY = (dy / distance) * BULLET_SPEED;
+
+            bullets.push({
+                x: startX,
+                y: startY,
+                vx: velocityX,
+                vy: velocityY,
+                ownerId: player.id,
+                color: '#ff0', 
+                life: 100 
+            });
+
+            try {
+                await addDoc(collection(db, 'minigame_shots'), {
+                    x: startX,
+                    y: startY,
+                    vx: velocityX,
+                    vy: velocityY,
+                    ownerId: player.id,
+                    timestamp: serverTimestamp(),
+                    mapX: mapX,
+                    mapY: mapY
+                });
+            } catch (e) {
+                console.error("Error disparando:", e);
+            }
+        }
+
+
+        function handleBuildTool() {
+            if (!player.id) return;
+
+            const gridX = Math.floor(mouseX / PLAYER_SIZE) * PLAYER_SIZE;
+            const gridY = Math.floor(mouseY / PLAYER_SIZE) * PLAYER_SIZE;
+
+            const pBox = getHitbox(player);
+            const blockBox = { x: gridX, y: gridY, width: PLAYER_SIZE, height: PLAYER_SIZE };
+            
+            if (checkCollision(pBox, blockBox)) return;
+
+            const inPending = pendingBlocks.find(b => b.x === gridX && b.y === gridY);
+            if (inPending) return;
+
+            pendingBlocks.push({
+                x: gridX,
+                y: gridY,
+                width: PLAYER_SIZE,
+                height: PLAYER_SIZE,
+                color: '#8B4513'
+            });
+        }
+
+        // --- Lógica de Chat ---
+
+        async function sendMessage() {
+            const text = chatInput.value.trim();
+            if (!text || !db || !player.id) return;
+            
+            chatInput.value = '';
+            setTimeout(() => chatInput.focus(), 10);
+
+            try {
+                await addDoc(collection(db, 'minigame_chat'), {
+                    text: text,
+                    playerId: player.id,
+                    color: player.networkColor || 'white',
+                    timestamp: serverTimestamp()
+                });
+            } catch (e) {
+                console.error("Error enviando mensaje:", e);
+                chatInput.value = text;
+            }
+        }
+
+        chatInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+
+        chatSendBtn.addEventListener('click', (e) => {
+            e.preventDefault(); 
+            sendMessage();
+        });
+
+        chatSendBtn.addEventListener('touchend', (e) => {
+            e.preventDefault(); 
+            sendMessage();
+        });
+
+        // --- FUNCION DE LIMPIEZA (CONSERJE) ---
+        async function cleanUpIfEmpty(myId) {
+            try {
+                const playersRef = collection(db, 'minigame_players');
+                const snapshot = await getDocs(playersRef);
+                const now = Date.now();
+                let hasActivePlayers = false;
+
+                // Revisar si hay ALGUIEN MÁS vivo recientemente
+                snapshot.forEach(doc => {
+                    if (doc.id !== myId) {
+                        const data = doc.data();
+                        // Si se le vio hace menos de 20 segundos, está activo
+                        if (data.lastSeen && (now - data.lastSeen < 20000)) {
+                            hasActivePlayers = true;
+                        }
+                    }
+                });
+
+                // Si soy el único o el primero en mucho tiempo... ¡LIMPIEZA GENERAL!
+                if (!hasActivePlayers) {
+                    console.log("Sala vacía detectada. Limpiando historial...");
+                    const batch = writeBatch(db);
+                    
+                    // 1. Borrar Chat Viejo
+                    const chatSnap = await getDocs(collection(db, 'minigame_chat'));
+                    chatSnap.forEach(doc => batch.delete(doc.ref));
+
+                    // 2. Borrar Estructuras Viejas
+                    const structSnap = await getDocs(collection(db, 'minigame_structures'));
+                    structSnap.forEach(doc => batch.delete(doc.ref));
+                    
+                    // 3. Borrar Balas perdidas
+                    const shotsSnap = await getDocs(collection(db, 'minigame_shots'));
+                    shotsSnap.forEach(doc => batch.delete(doc.ref));
+
+                    // 4. Borrar jugadores fantasmas (registros viejos)
+                    snapshot.forEach(doc => {
+                        if (doc.id !== myId) batch.delete(doc.ref);
+                    });
+
+                    await batch.commit();
+                    console.log("Limpieza completada. Juego nuevo.");
+                    
+                    // Limpiar chat localmente también por si acaso
+                    chatMessages.innerHTML = '';
+                }
+            } catch (e) {
+                console.error("Error en limpieza automática:", e);
+            }
+        }
+
+        // --- Lógica de Autenticación y Multijugador ---
+        
+        async function initGame() {
+            if (!auth) return;
+            try {
+                // Autenticación estándar para hosting externo
+                await signInAnonymously(auth);
+            } catch (error) {
+                console.error("Error de autenticación:", error);
+                statusDisplay.innerText = "Error Auth: " + error.code;
+            }
+        }
+
+        // Nueva función para sumar kills
+        async function recordKillFor(killerId) {
+            try {
+                // Usamos increment(1) de Firestore para una operación atómica
+                const killerRef = doc(db, 'minigame_players', killerId);
+                await updateDoc(killerRef, {
+                    kills: increment(1)
+                });
+            } catch (e) {
+                console.error("Error registrando kill:", e);
+            }
+        }
+
+        if (auth) {
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    player.id = user.uid;
+                    // El color se asignará al elegir equipo
+                    
+                    statusDisplay.innerText = "● Conectado";
+                    statusDisplay.style.color = "#0f0";
+                    errorOverlay.style.display = 'none';
+
+                    // EJECUTAR LIMPIEZA AL ENTRAR
+                    // (Esperamos un poco para no bloquear la carga inicial)
+                    setTimeout(() => cleanUpIfEmpty(player.id), 1000);
+
+                    // 1. Escuchar Jugadores (CAMBIO: Directo a 'minigame_players')
+                    const playersRef = collection(db, 'minigame_players');
+                    
+                    onSnapshot(playersRef, (snapshot) => {
+                        const now = Date.now();
+                        let totalCount = 0;
+                        let roomCount = 1;
+
+                        snapshot.docChanges().forEach((change) => {
+                            const data = change.doc.data();
+                            const pid = change.doc.id;
+                            
+                            // SI SOY YO: Actualizar mis kills desde el servidor
+                            if (pid === player.id) {
+                                if (data.kills !== undefined) {
+                                    player.kills = data.kills;
+                                    killCounterDisplay.innerText = `KILLS: ${player.kills}/${KILLS_TO_WIN}`;
+                                }
+                                
+                                // Check victoria propia
+                                if (player.kills >= KILLS_TO_WIN) {
+                                    triggerGameOver(player.id, player.team);
+                                }
+                                return; // No procesar más datos propios aquí (movimiento es local)
+                            }
+
+                            // CHECK DE VICTORIA ENEMIGA
+                            if(data.kills >= KILLS_TO_WIN) {
+                                triggerGameOver(pid, data.team);
+                            }
+
+                            if (change.type === "added" || change.type === "modified") {
+                                otherPlayers[pid] = data;
+                            }
+                            if (change.type === "removed") {
+                                delete otherPlayers[pid];
+                            }
+                        });
+
+                        Object.keys(otherPlayers).forEach(pid => {
+                            const p = otherPlayers[pid];
+                            if (now - p.lastSeen < 120000) {
+                                totalCount++;
+                                if (p.mapX === mapX && p.mapY === mapY) {
+                                    roomCount++;
+                                }
+                            }
+                        });
+
+                        totalOnlineDisplay.innerText = totalCount + 1; 
+                        roomOnlineDisplay.innerText = roomCount;
+                    }, (error) => {
+                        console.error("Error Jugadores:", error);
+                        if (error.code === 'permission-denied') {
+                            statusDisplay.innerText = "Faltan Reglas Firestore";
+                            statusDisplay.style.color = "red";
+                        }
+                    });
+
+                    // 2. Escuchar ESTRUCTURAS
+                    const structQuery = query(collection(db, 'minigame_structures'), limit(100));
+                    
+                    onSnapshot(structQuery, (snapshot) => {
+                        snapshot.docChanges().forEach((change) => {
+                            const data = change.doc.data();
+                            const docId = change.doc.id;
+
+                            if (change.type === 'added' || change.type === 'modified') {
+                                if(data.timestamp) {
+                                    data.createdAt = data.timestamp.toMillis();
+                                } else {
+                                    data.createdAt = Date.now();
+                                }
+                                activeStructures[docId] = data;
+                            }
+                            if (change.type === 'removed') {
+                                delete activeStructures[docId];
+                            }
+                        });
+                    }, (error) => console.warn("Error estructuras:", error));
+
+                    // 3. Escuchar Disparos
+                    const shotsQuery = query(collection(db, 'minigame_shots'), orderBy('timestamp', 'desc'), limit(10));
+                    
+                    onSnapshot(shotsQuery, (snapshot) => {
+                        snapshot.docChanges().forEach((change) => {
+                            if (change.type === 'added') {
+                                const data = change.doc.data();
+                                const now = Date.now();
+                                const shotTime = data.timestamp ? data.timestamp.toMillis() : now;
+                                
+                                if (data.ownerId !== player.id && 
+                                    data.mapX === mapX && data.mapY === mapY &&
+                                    (now - shotTime < 2000)) {
+                                    
+                                    bullets.push({
+                                        x: data.x,
+                                        y: data.y,
+                                        vx: data.vx,
+                                        vy: data.vy,
+                                        ownerId: data.ownerId,
+                                        color: '#f0f', 
+                                        life: 100
+                                    });
+                                }
+                            }
+                        });
+                    });
+
+                    // 4. Escuchar Chat
+                    const chatQuery = query(collection(db, 'minigame_chat'), orderBy('timestamp', 'desc'), limit(50));
+                    
+                    onSnapshot(chatQuery, (snapshot) => {
+                        snapshot.docChanges().forEach((change) => {
+                            if (change.type === 'added') {
+                                const msg = change.doc.data();
+                                displayChatMessage(msg);
+                                addChatBubble(msg.playerId, msg.text);
+                                
+                                if (!chatVisible) {
+                                    toggleChatBtn.classList.add('has-new');
+                                }
+                            }
+                        });
+                    }, (error) => {});
+
+                    window.addEventListener('beforeunload', () => {
+                       const myDoc = doc(db, 'minigame_players', player.id);
+                       deleteDoc(myDoc); 
+                    });
+
+                } else {
+                    statusDisplay.innerText = "Desconectado";
+                    statusDisplay.style.color = "#888";
+                }
+            });
+        }
+
+        function displayChatMessage(msg) {
+            const div = document.createElement('div');
+            div.className = 'chat-msg';
+            
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'chat-name';
+            nameSpan.style.color = msg.color;
+            nameSpan.textContent = "●"; 
+
+            const textSpan = document.createElement('span');
+            textSpan.textContent = msg.text;
+
+            div.appendChild(nameSpan);
+            div.appendChild(textSpan);
+            
+            chatMessages.insertBefore(div, chatMessages.firstChild);
+        }
+
+        function addChatBubble(pid, text) {
+            activeBubbles = activeBubbles.filter(b => b.playerId !== pid);
+            activeBubbles.push({
+                playerId: pid,
+                text: text,
+                createdAt: Date.now(),
+                life: 4000 
+            });
+        }
+
+        function broadcastPosition(force = false) {
+            if (!player.id || !db || !gameStarted) return;
+            
+            const now = Date.now();
+            if (force || now - lastUpdate > 250) { 
+                const myDoc = doc(db, 'minigame_players', player.id);
+                // Usamos merge para no sobrescribir 'kills' si se actualiza por otro lado
+                setDoc(myDoc, {
+                    x: Math.round(player.x),
+                    y: Math.round(player.y),
+                    mapX: mapX,
+                    mapY: mapY,
+                    color: player.networkColor,
+                    team: player.team,
+                    lastSeen: now
+                }, { merge: true }).catch(e => {
+                    // ...
+                });
+                lastUpdate = now;
+            }
+        }
+
+        // Función para reaparecer (Respawn)
+        function respawn() {
+            // Reiniciar vida
+            player.hp = MAX_HP;
+            hpDisplay.innerText = `${player.hp}/${MAX_HP}`;
+            
+            // Volver a la base elegida
+            mapX = player.spawnMapX;
+            mapY = player.spawnMapY;
+            
+            // Reaparecer en el centro
+            player.x = canvas.width / 2 - PLAYER_SIZE / 2;
+            player.y = canvas.height / 2 - PLAYER_SIZE / 2;
+            
+            changeRoom();
+
+            // Efecto visual
+            const originalColor = player.color;
+            player.color = '#f00'; 
+            setTimeout(() => player.color = 'white', 500);
+
+            broadcastPosition(true);
+        }
+
+        // --- Lógica del Juego ---
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            if (player.x > canvas.width) player.x = canvas.width - player.width;
+            if (player.y > canvas.height) player.y = canvas.height - player.height;
+            changeRoom(); 
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            player.x = canvas.width / 2 - PLAYER_SIZE / 2;
+            player.y = canvas.height / 2 - PLAYER_SIZE / 2;
+            broadcastPosition(true);
+            document.getElementById('resetBtn').blur();
+        });
+
+        // NUEVOS ATAJOS DE TECLADO
+        window.addEventListener('keydown', (e) => {
+            if (!gameStarted || isGameOver) {
+                if(e.key === 'Enter' || e.key === 'c') {
+                    // permitir chat incluso en game over
+                } else {
+                    return;
+                }
+            }
+
+            const key = e.key.toLowerCase();
+
+            if (document.activeElement === chatInput) {
+                if (key === 'escape') {
+                    setChatVisibility(false);
+                    canvas.focus(); 
+                }
+                return; 
+            }
+
+            // Movimiento
+            if (keys.hasOwnProperty(key)) keys[key] = true;
+
+            // Atajos Globales
+            if (key === 'q') toggleBuildMode(); 
+            if (key === 'h') { 
+                 uiLayer.classList.toggle('ui-hidden');
+            }
+            
+            if (key === 'enter' || key === 'c') {
+                e.preventDefault();
+                setChatVisibility(!chatVisible);
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const key = e.key.toLowerCase();
+            if (keys.hasOwnProperty(key)) keys[key] = false;
+        });
+
+        // Joystick
+        window.addEventListener('touchstart', (e) => {
+            if (isBuildMode || !gameStarted || isGameOver) return; 
+            if (joystick.active || 
+                e.target.closest('#chat-container') || 
+                (e.target.closest('.interactive') && !uiLayer.classList.contains('ui-hidden'))) return;
+            if (e.target.id === 'toggle-chat-btn') return;
+
+        }, { passive: false });
+
+        window.addEventListener('touchmove', (e) => {
+            if (isBuildMode || !gameStarted || isGameOver) return;
+            if (!joystick.active) return;
+            e.preventDefault(); 
+
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === joystick.touchId) {
+                    const touch = e.changedTouches[i];
+                    joystick.currentX = touch.clientX;
+                    joystick.currentY = touch.clientY;
+                    break;
+                }
+            }
+        }, { passive: false });
+
+    
+
+        function pseudoRandom(seed) {
+            let x = Math.sin(seed++) * 10000;
+            return x - Math.floor(x);
+        }
+
+        function generateRoom(mx, my) {
+            return [];
+        }
+
+        function getHitbox(entity) {
+            const margin = 2;
+            return {
+                x: entity.x + margin,
+                y: entity.y + margin,
+                width: entity.width - (margin * 2),
+                height: entity.height - (margin * 2)
+            };
+        }
+
+        function checkCollision(box1, box2) {
+            return (box1.x < box2.x + box2.width &&
+                    box1.x + box1.width > box2.x &&
+                    box1.y < box2.y + box2.height &&
+                    box1.y + box1.height > box2.y);
+        }
+
+        // Función para aplanar estructuras en bloques individuales
+        function getActiveBlocks() {
+            const now = Date.now();
+            let blocks = [];
+            
+            // 1. Estructuras activas
+            Object.values(activeStructures).forEach(structure => {
+                if (structure.mapX === mapX && structure.mapY === mapY) {
+                    const age = now - (structure.createdAt || 0);
+                    if (age <= BLOCK_LIFETIME) {
+                        blocks = blocks.concat(structure.blocks);
+                    }
+                }
+            });
+
+            // 2. Limpieza de estructuras viejas (Garbage Collector)
+            Object.entries(activeStructures).forEach(([id, structure]) => {
+                if (structure.authorId === player.id && (now - (structure.createdAt || 0) > BLOCK_LIFETIME + 2000)) {
+                     deleteDoc(doc(db, 'minigame_structures', id)).catch(()=>{});
+                     delete activeStructures[id];
+                }
+            });
+
+            // 3. Bloques pendientes locales (mientras construyes)
+            blocks = blocks.concat(pendingBlocks);
+
+            return blocks;
+        }
+
+        function update() {
+            // CORRECCIÓN: Se eliminó "|| isBuildMode" para que el juego siga corriendo al editar
+            if (!gameStarted || isGameOver) return;
+
+            let moved = false;
+            
+            if (joystick.active) {
+                const dx = joystick.currentX - joystick.originX;
+                const dy = joystick.currentY - joystick.originY;
+                const distance = Math.sqrt(dx*dx + dy*dy);
+                
+                if (distance > 0) {
+                    const angle = Math.atan2(dy, dx);
+                    const speedMultiplier = Math.min(distance / joystick.maxRadius, 1); 
+                    
+                    player.dx = Math.cos(angle) * SPEED * speedMultiplier;
+                    player.dy = Math.sin(angle) * SPEED * speedMultiplier;
+                    moved = true;
+                } else {
+                    player.dx = 0;
+                    player.dy = 0;
+                }
+            } 
+            else if (document.activeElement !== chatInput) {
+                if (keys.w) { player.dy = -SPEED; moved = true; }
+                else if (keys.s) { player.dy = SPEED; moved = true; }
+                else player.dy = 0;
+
+                if (keys.a) { player.dx = -SPEED; moved = true; }
+                else if (keys.d) { player.dx = SPEED; moved = true; }
+                else player.dx = 0;
+            } else {
+                player.dx = 0;
+                player.dy = 0;
+            }
+
+            const currentBlocks = getActiveBlocks();
+            const allObstacles = [...obstacles, ...currentBlocks];
+
+            // ACTUALIZAR BALAS Y DETECTAR IMPACTOS
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                let b = bullets[i];
+                b.x += b.vx;
+                b.y += b.vy;
+                b.life--;
+
+                // 1. Eliminar si sale de la pantalla
+                if (b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height || b.life <= 0) {
+                    bullets.splice(i, 1);
+                    continue;
+                }
+
+                let bulletBox = { x: b.x - 2, y: b.y - 2, width: 4, height: 4 };
+
+                // 2. Colisión balas con obstáculos
+                let hitObstacle = false;
+                for (let obs of allObstacles) {
+                    if (checkCollision(bulletBox, obs)) {
+                        bullets.splice(i, 1);
+                        hitObstacle = true;
+                        break;
+                    }
+                }
+                if (hitObstacle) continue;
+
+                // 3. Colisión balas con EL JUGADOR (Yo)
+                // Solo me hacen daño las balas que NO son mías
+                if (b.ownerId !== player.id) {
+                    if (checkCollision(bulletBox, getHitbox(player))) {
+                        // ¡Me dieron!
+                        player.hp--;
+                        hpDisplay.innerText = `${player.hp}/${MAX_HP}`;
+                        bullets.splice(i, 1); // Borrar bala
+                        
+                        // Efecto visual de golpe
+                        player.color = "#f00";
+                        setTimeout(() => player.color = "white", 100);
+
+                        // Verificar muerte
+                        if (player.hp <= 0) {
+                            respawn();
+                            // REGISTRAR KILL: Yo soy el responsable de decir quien me mató
+                            recordKillFor(b.ownerId);
+                        }
+                        continue;
+                    }
+                }
+
+                // 4. Colisión de MIS balas con ENEMIGOS
+                // (Solo para efecto visual de borrar bala, ya NO cuenta kills aquí)
+                if (b.ownerId === player.id) {
+                    for (let pid in otherPlayers) {
+                        let enemy = otherPlayers[pid];
+                        if (enemy.mapX === mapX && enemy.mapY === mapY && enemy.team !== player.team) {
+                            let enemyBox = { x: enemy.x, y: enemy.y, width: PLAYER_SIZE, height: PLAYER_SIZE };
+                            if (checkCollision(bulletBox, enemyBox)) {
+                                bullets.splice(i, 1); // Borrar bala visualmente
+                                break; 
+                            }
+                        }
+                    }
+                }
+            }
+
+            let nextX = player.x + player.dx;
+            let playerHitboxX = getHitbox({x: nextX, y: player.y, width: player.width, height: player.height});
+            let collisionX = false;
+            
+            for (let obs of allObstacles) {
+                if (checkCollision(playerHitboxX, obs)) {
+                    collisionX = true; break;
+                }
+            }
+            if (!collisionX) player.x = nextX;
+
+            let nextY = player.y + player.dy;
+            let playerHitboxY = getHitbox({x: player.x, y: nextY, width: player.width, height: player.height});
+            let collisionY = false;
+
+            for (let obs of allObstacles) {
+                if (checkCollision(playerHitboxY, obs)) {
+                    collisionY = true; break;
+                }
+            }
+            if (!collisionY) player.y = nextY;
+
+            let changedScreen = false;
+            if (player.x > canvas.width) {
+                if (mapX < MAP_SIZE - 1) { mapX++; player.x = 0; changedScreen = true; } 
+                else { player.x = canvas.width - player.width; }
+            }
+            else if (player.x + player.width < 0) {
+                if (mapX > 0) { mapX--; player.x = canvas.width - player.width; changedScreen = true; } 
+                else { player.x = 0; }
+            }
+            else if (player.y > canvas.height) {
+                if (mapY < MAP_SIZE - 1) { mapY++; player.y = 0; changedScreen = true; } 
+                else { player.y = canvas.height - player.height; }
+            }
+            else if (player.y + player.height < 0) {
+                if (mapY > 0) { mapY--; player.y = canvas.height - player.height; changedScreen = true; } 
+                else { player.y = 0; }
+            }
+
+            if (changedScreen) {
+                changeRoom();
+                bullets = [];
+            }
+
+            if (moved || changedScreen) {
+                broadcastPosition();
+            }
+        }
+
+        function changeRoom() {
+            obstacles = generateRoom(mapX, mapY);
+            coordsDisplay.innerText = `PARCELA [${mapX}, ${mapY}]`;
+            coordsDisplay.style.color = '#fff';
+            coordsDisplay.style.textShadow = '0 0 10px white';
+            setTimeout(() => {
+                coordsDisplay.style.color = '#0f0';
+                coordsDisplay.style.textShadow = '0 0 5px rgba(0, 255, 0, 0.5)';
+            }, 300);
+            
+            broadcastPosition();
+            if(roomOnlineDisplay) roomOnlineDisplay.innerText = "Calculando..."; 
+        }
+
+        function draw() {
+            if (mapX === 0 && mapY === 0 && startBgImage.complete && startBgImage.naturalWidth !== 0) {
+                 ctx.drawImage(startBgImage, 0, 0, canvas.width, canvas.height);
+                 ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                 ctx.fillRect(0, 0, canvas.width, canvas.height);
+            } else if (mapX === MAP_SIZE - 1 && mapY === MAP_SIZE - 1 && finalBgImage.complete && finalBgImage.naturalWidth !== 0) {
+                 ctx.drawImage(finalBgImage, 0, 0, canvas.width, canvas.height);
+                 ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                 ctx.fillRect(0, 0, canvas.width, canvas.height);
+            } else {
+                ctx.fillStyle = 'black';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.strokeStyle = '#1a1a1a';
+                ctx.lineWidth = 1;
+                const gridSize = 100;
+                const offsetX = (canvas.width % gridSize) / 2;
+                const offsetY = (canvas.height % gridSize) / 2;
+                for(let i=offsetX; i<canvas.width; i+=gridSize) {
+                    ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i, canvas.height); ctx.stroke();
+                }
+                for(let i=offsetY; i<canvas.height; i+=gridSize) {
+                    ctx.beginPath(); ctx.moveTo(0,i); ctx.lineTo(canvas.width, i); ctx.stroke();
+                }
+            }
+
+            if (isBuildMode) {
+                ctx.strokeStyle = 'rgba(0, 255, 0, 0.2)';
+                ctx.lineWidth = 1;
+                for(let x=0; x<canvas.width; x+=PLAYER_SIZE) {
+                    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x, canvas.height); ctx.stroke();
+                }
+                for(let y=0; y<canvas.height; y+=PLAYER_SIZE) {
+                    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width, y); ctx.stroke();
+                }
+
+                const gridX = Math.floor(mouseX / PLAYER_SIZE) * PLAYER_SIZE;
+                const gridY = Math.floor(mouseY / PLAYER_SIZE) * PLAYER_SIZE;
+                
+                const toolColor = 'rgba(0, 255, 0, 0.3)';
+                const strokeColor = '#0f0';
+
+                ctx.fillStyle = toolColor;
+                ctx.fillRect(gridX, gridY, PLAYER_SIZE, PLAYER_SIZE);
+                ctx.strokeStyle = strokeColor;
+                ctx.strokeRect(gridX, gridY, PLAYER_SIZE, PLAYER_SIZE);
+            }
+
+            if (mapX === MAP_SIZE - 1 && mapY === MAP_SIZE - 1) {
+                ctx.fillStyle = '#000'; 
+                ctx.strokeStyle = '#00ff00';
+            } else {
+                ctx.fillStyle = '#222';
+                ctx.strokeStyle = '#333';
+            }
+            for (let obs of obstacles) {
+                ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                ctx.strokeRect(obs.x, obs.y, obs.width, obs.height);
+            }
+
+            // DIBUJAR BLOQUES ACTIVOS
+            const currentBlocks = getActiveBlocks();
+            
+            for (let block of currentBlocks) {
+                ctx.fillStyle = block.color || '#8B4513';
+                ctx.fillRect(block.x, block.y, block.width, block.height);
+                ctx.lineWidth = 1;
+                ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+                ctx.strokeRect(block.x, block.y, block.width, block.height);
+                
+                ctx.beginPath();
+                ctx.moveTo(block.x, block.y);
+                ctx.lineTo(block.x + block.width, block.y + block.height);
+                ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+                ctx.stroke();
+            }
+
+            // DIBUJAR BALAS
+            for (let b of bullets) {
+                ctx.fillStyle = b.color;
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // No dibujar jugadores si no ha empezado
+            if(!gameStarted) return; 
+
+            const currentTime = Date.now();
+            
+            function drawBubble(text, x, y) {
+                ctx.font = "12px Arial";
+                const textWidth = ctx.measureText(text).width;
+                const pad = 5;
+                const width = textWidth + pad * 2;
+                const height = 20;
+                const bx = x + PLAYER_SIZE/2 - width/2;
+                const by = y - 25;
+                const radius = 5;
+
+                ctx.save(); 
+                
+                ctx.beginPath();
+                ctx.moveTo(bx + radius, by);
+                ctx.lineTo(bx + width - radius, by);
+                ctx.quadraticCurveTo(bx + width, by, bx + width, by + radius);
+                ctx.lineTo(bx + width, by + height - radius);
+                ctx.quadraticCurveTo(bx + width, by + height, bx + width - radius, by + height);
+                ctx.lineTo(bx + radius, by + height);
+                ctx.quadraticCurveTo(bx, by + height, bx, by + height - radius);
+                ctx.lineTo(bx, by + radius);
+                ctx.quadraticCurveTo(bx, by, bx + radius, by);
+                ctx.closePath();
+
+                ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+                ctx.strokeStyle = "black";
+                ctx.lineWidth = 1;
+                ctx.fill();
+                ctx.stroke();
+                
+                ctx.beginPath();
+                ctx.moveTo(x + PLAYER_SIZE/2 - 5, by + height);
+                ctx.lineTo(x + PLAYER_SIZE/2 + 5, by + height);
+                ctx.lineTo(x + PLAYER_SIZE/2, by + height + 5);
+                ctx.closePath();
+                ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = "black";
+                ctx.textAlign = "center"; 
+                ctx.fillText(text, x + PLAYER_SIZE/2, by + 14);
+                
+                ctx.restore();
+            }
+
+            activeBubbles = activeBubbles.filter(b => currentTime - b.createdAt < b.life);
+
+            Object.keys(otherPlayers).forEach(pid => {
+                const p = otherPlayers[pid];
+                if (p.mapX === mapX && p.mapY === mapY && (currentTime - p.lastSeen < 120000)) {
+                    ctx.fillStyle = p.color || 'red';
+                    ctx.shadowBlur = 5;
+                    ctx.shadowColor = p.color || 'red';
+                    ctx.fillRect(p.x, p.y, PLAYER_SIZE, PLAYER_SIZE);
+                    
+                    const bubble = activeBubbles.find(b => b.playerId === pid);
+                    if (bubble) drawBubble(bubble.text, p.x, p.y);
+                }
+            });
+
+            ctx.fillStyle = player.color;
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = "rgba(255, 255, 255, 0.8)";
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            ctx.shadowBlur = 0; 
+
+            const myBubble = activeBubbles.find(b => b.playerId === player.id);
+            if (myBubble) drawBubble(myBubble.text, player.x, player.y);
+            
+            if (joystick.active && !isBuildMode) {
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(joystick.originX, joystick.originY, joystick.maxRadius, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.stroke();
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+                ctx.fill();
+
+                const dx = joystick.currentX - joystick.originX;
+                const dy = joystick.currentY - joystick.originY;
+                const distance = Math.sqrt(dx*dx + dy*dy);
+                let stickX = joystick.currentX;
+                let stickY = joystick.currentY;
+
+                if (distance > joystick.maxRadius) {
+                    const angle = Math.atan2(dy, dx);
+                    stickX = joystick.originX + Math.cos(angle) * joystick.maxRadius;
+                    stickY = joystick.originY + Math.sin(angle) * joystick.maxRadius;
+                }
+
+                ctx.beginPath();
+                ctx.arc(stickX, stickY, 20, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.fill();
+            }
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        initGame();
+        // changeRoom(); Se llama al empezar el juego
+        gameLoop();
+
+    </script>
+</body>
+</html>
